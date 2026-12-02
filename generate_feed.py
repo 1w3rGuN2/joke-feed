@@ -16,9 +16,10 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent
 JOKES_FILE = ROOT / "jokes.txt"
 OUT_FILE = ROOT / "docs" / "rss.xml"
+INDEX_FILE = ROOT / "docs" / "index.html"
 
 TZ = ZoneInfo("Europe/Kyiv")
-DAYS = 7  # скільки останніх днів тримати в стрічці
+WORKDAYS = 5  # скільки останніх робочих днів (пн-пт) тримати в стрічці
 SITE_URL = os.environ.get("SITE_URL", "https://example.github.io/joke-feed").rstrip("/")
 CHANNEL_TITLE = "Анекдот дня"
 CHANNEL_DESC = "Щодня новий анекдот"
@@ -35,7 +36,7 @@ def load_jokes():
 
 
 def one_line(s):
-    return re.sub(r"\s*\n\s*", " — ", s.strip())
+    return re.sub(r"\s*\n\s*", " ", s.strip())
 
 
 def build_item(day, joke):
@@ -44,11 +45,24 @@ def build_item(day, joke):
     return (
         "    <item>\n"
         f"      <title>{escape(text)}</title>\n"
-        f"      <link>{escape(SITE_URL)}/?d={day.isoformat()}</link>\n"
+        f"      <link>{escape(SITE_URL)}/</link>\n"
         f"      <guid isPermaLink=\"false\">joke-{day.isoformat()}</guid>\n"
         f"      <pubDate>{format_datetime(pub)}</pubDate>\n"
-        f"      <description>{escape(text)}</description>\n"
         "    </item>\n"
+    )
+
+
+def build_index(joke, day):
+    body = "<br>".join(escape(line) for line in joke.splitlines())
+    return (
+        '<!DOCTYPE html>\n<html lang="uk">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{escape(CHANNEL_TITLE)}</title>\n"
+        "<style>body{font-family:Arial,sans-serif;max-width:640px;margin:60px auto;padding:0 16px;"
+        "color:#222;line-height:1.5}h1{font-size:22px}p{font-size:20px}small{color:#777}</style>\n"
+        "</head>\n<body>\n"
+        f"<h1>{escape(CHANNEL_TITLE)}</h1>\n<p>{body}</p>\n"
+        f"<small>{day.strftime('%d.%m.%Y')}</small>\n</body>\n</html>\n"
     )
 
 
@@ -56,11 +70,16 @@ def main():
     jokes = load_jokes()
     today = datetime.now(TZ).date()
 
-    items = []
-    for i in range(DAYS):  # від сьогодні назад
-        day = today - timedelta(days=i)
-        joke = jokes[day.toordinal() % len(jokes)]
-        items.append(build_item(day, joke))
+    # останні WORKDAYS робочих днів (пн-пт), від найновішого; вихідні пропускаємо
+    days = []
+    day = today
+    while len(days) < WORKDAYS:
+        if day.weekday() < 5:
+            days.append(day)
+        day -= timedelta(days=1)
+
+    items = [build_item(d, jokes[d.toordinal() % len(jokes)]) for d in days]
+    latest = days[0]
 
     now = datetime.now(TZ)
     xml = (
@@ -79,6 +98,7 @@ def main():
 
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(xml, encoding="utf-8")
+    INDEX_FILE.write_text(build_index(jokes[latest.toordinal() % len(jokes)], latest), encoding="utf-8")
     print(f"Записано {OUT_FILE} ({len(items)} записів, анекдотів у списку: {len(jokes)})")
 
 
