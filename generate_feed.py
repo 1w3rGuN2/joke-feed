@@ -19,7 +19,7 @@ OUT_FILE = ROOT / "docs" / "rss.xml"
 INDEX_FILE = ROOT / "docs" / "index.html"
 
 TZ = ZoneInfo("Europe/Kyiv")
-WORKDAYS = 5  # скільки останніх робочих днів (пн-пт) тримати в стрічці
+WORKDAYS = 1  # скільки останніх робочих днів (пн-пт) тримати в стрічці
 SITE_URL = os.environ.get("SITE_URL", "https://example.github.io/joke-feed").rstrip("/")
 CHANNEL_TITLE = "Анекдот дня"
 CHANNEL_DESC = "Щодня новий анекдот"
